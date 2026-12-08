@@ -235,10 +235,10 @@ aspect gate extract -o .review/run/<agent>.json -agent <agent> -mode <mode> -bas
 Aspect review gates can be executed via four environments:
 
 1. **Antigravity Flash workflow (`.agents/skills/aspect-review`, no API key required):**
-   Runs every applicable review gate agent on Antigravity's built-in Gemini Flash model using Antigravity credits via `run_workflow`:
-   - `aspect review prepare -repo . -base origin/main -json` resolves diffs, committed spec excerpts, full-run reuse, base-merge carry, and Tier 1/Tier 2 selective agent carry without calling an external API, writing prompt bundles under `.review/<run-id>/prompts/` and `.review/<run-id>/manifest.json`.
-   - `.agents/skills/aspect-review/scripts/review_workflow.py` dispatches pending tasks in bounded parallel batches to the zero-tool `aspect_gate_reviewer` subagent (`model="flash"`) with a closed inline JSON schema.
-   - `aspect review finalize .review/<run-id> -repo . [-publish]` merges multi-part outputs, normalizes reports into `aspect-review/v1`, runs `gate.Check`, writes `status.json` and `rendered.md`, and exits 0 on pass/warn, 1 on block, or 2 when there is no verdict.
+   Runs review gates on Antigravity `flash` credits via `run_workflow` under the **Elephant & Goldfish** principle:
+   - `aspect review prepare -repo . -base origin/main -json` resolves diffs, committed spec excerpts, and cache/carry under `.review/<run-id>/`.
+   - `.agents/skills/aspect-review/scripts/review_workflow.py` strips builder PR narrative, grounds prompts in committed non-symlink `ASPECT.md`/`aspect.md`, runs deterministic validators (`gofmt`, `go vet`, `go test -race`, `aspect validate/drift`), and dispatches `aspect_gate_reviewer` (`model="flash"`) in parallel batches.
+   - `aspect review finalize .review/<run-id> -repo . [-publish]` normalizes reports, gates with `gate.Check`, fails closed (`BLOCK`, exit 1) on failed blocking validators or missing prod tests (`require_tests=True`), and writes short SHA-256 `attestation.json` and `attestation.md` receipts tracking tests and cross-round fixes.
    - Single-agent isolated runs are supported via `-agent <name>` on `aspect review` and `aspect review prepare` (stored under `.review/agent-<time>`, never cached, published, or set as `current_run.json`).
 2. **Gemini review engine (`aspect review`):**
    Runs every applicable agent on Google Gemini (`gemini-flash-latest`, or `GEMINI_MODEL`) and gates the change in one command:
