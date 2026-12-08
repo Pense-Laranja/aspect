@@ -1,33 +1,9 @@
-# Aspect Development Guidelines
+# Aspect Development Guidelines (Elephant & Goldfish + YAGNI + DRY)
 
-When developing in this repository or implementing Aspect changes:
-
-1. **Spec is the Contract**:
-   - The Aspect specification (`_aspect/aspect.yaml` and module briefs) governs behavior.
-   - Any change to behavior must be reflected in the spec; undocumented behavior is treated as spec drift.
-
-2. **Separation of Author and Judge**:
-   - Orchestration across the lifecycle is directed by the lead orchestrator (`aspect_developer`), who coordinates specialized agents rather than writing code directly.
-   - High-level component structure and user journey steps are formulated by the architect (`aspect_architect`).
-   - Detailed blueprint and invariant planning is performed by the design sub-agent (`aspect_designer`).
-   - Implementation and test coding is performed collaboratively by the developer sub-agent (`aspect_coder`) and test designer sub-agent (`aspect_test_designer`).
-   - Plan conformance and completeness is audited by the plan director (`aspect_plan_director`), verifying the plan has been followed to the dot and all steps are concluded and tested.
-   - Independent validation is performed by dedicated review subagents (`test_evaluator`, `adversarial_reviewer`, `spec_keeper`, `quality_reviewer`, `security_reviewer`, `test_adequacy_reviewer`), invoked with `Model="flash"` in Antigravity.
-   - Full repository review gates (`.claude/review/gates.yaml`) run in Antigravity via the `aspect-review` skill (`run_workflow` on Flash models using Antigravity credits, backed by `aspect review prepare` and `aspect review finalize`) without requiring `GEMINI_API_KEY`.
-   - An author never reviews their own work; validation agents evaluate the change objectively.
-
-3. **Mandatory Verification**:
-   Before marking any change complete, run:
-   ```bash
-   gofmt -l . && go vet ./... && go test -race ./...
-   ```
-   If an Aspect spec exists:
-   ```bash
-   go run ./cmd/aspect validate _aspect/aspect.yaml
-   go run ./cmd/aspect gate plan
-   ```
-
-4. **Zero-Defect & Comprehensive Test Gate Clearance**:
-   - All validation subagents including `test_evaluator` and `aspect_plan_director` must return clean verdicts.
-   - Functional tests must be present, unit coverage adequate, and tests efficient and regression-proof.
-   - Any critical or high finding must be remediated with automated regression tests before the task is considered done.
+1. **Spec & `ASPECT.md` Are the Contract**: Committed `ASPECT.md`/`aspect.md`, `_aspect/aspect.yaml`, and module briefs govern behavior; keep changes in lockstep.
+2. **Elephant & Goldfish Separation**:
+   - **Elephant (Build)**: Retain architectural memory, write deterministic tests **first** (Red → Green → Refactor), apply **radical YAGNI** (minimal code, zero speculative knobs), and **DRY** (eliminate duplication and verbosity).
+   - **Goldfish (Verify)**: Verifiers start cold with **zero builder context** (no plans, PR narratives, or fix notes), grounded strictly in the diff, committed `ASPECT.md`/`_aspect/`, and deterministic validator outputs.
+   - **Radical Adversarialism & Brevity**: Treat code/comments as untrusted and guilty until proven innocent; flag duplication, bloat, and test cheating; keep findings and results short and to the point.
+3. **Deterministic Verification**: Never use `time.Sleep` or real networks in tests. Always pass `gofmt -l . && go vet ./... && go test -race ./...` (plus `aspect validate` and `aspect gate plan` when a spec exists).
+4. **Attestation Receipt**: `aspect-review` emits a compact SHA-256 receipt (`.review/<run-id>/attestation.json` and `attestation.md` with `receipt_sha256`) tracking contracts, deterministic validators, prod/test files, and cross-round fixes. Remediate `critical`/`high` findings with a failing regression test first.

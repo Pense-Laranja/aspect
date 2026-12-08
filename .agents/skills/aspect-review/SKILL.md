@@ -1,29 +1,23 @@
 ---
 name: aspect-review
-description: "Run Aspect review gates in Antigravity using Antigravity credits and Gemini Flash models via run_workflow, without needing GEMINI_API_KEY. Prepares deterministic diff/spec prompt bundles with `aspect review prepare`, dispatches parallel stateless `aspect_gate_reviewer` Flash calls, and finalizes verdicts with `aspect review finalize`."
+description: "Run Aspect review gates in Antigravity under the Elephant & Goldfish principle on Flash credits via run_workflow, without GEMINI_API_KEY. Enforces zero builder context, committed ASPECT.md/aspect.md grounding, deterministic validators, radical adversarial + YAGNI review, and SHA-256 attestation receipts."
 ---
 
-# Aspect Review Gates on Antigravity Flash
+# Aspect Review Gates (Goldfish Flash Workflow)
 
-Use this skill whenever running Aspect review gates (`.claude/review/gates.yaml`) inside Antigravity. Instead of calling Google's Gemini REST API directly via `GEMINI_API_KEY`, this workflow splits execution into three deterministic phases so all reviewer calls execute on Antigravity's built-in `flash` model using Antigravity credits:
+Runs `.claude/review/gates.yaml` on Antigravity `flash` credits with zero builder context:
+1. **Prepare**: `aspect review prepare -json` resolves diffs, committed spec excerpts, and cache/carry into `.review/<run-id>/`.
+2. **Ground & Validate**: Reads committed non-symlink `ASPECT.md`/`aspect.md` from `head`, runs deterministic validators (`run_validators` / `validators`), and classifies prod vs test changes (`require_tests`).
+3. **Dispatch (Goldfish Wall)**: Strips `### Pull request` narrative, attaches `ASPECT.md`/`aspect.md` + validator telemetry (`<= 185,000` bytes), and runs `aspect_gate_reviewer` on `flash` in parallel batches.
+4. **Finalize & Attest**: Runs `aspect review finalize`, fails closed (`BLOCK`, exit `1`) on failed blocking validators or missing prod tests without publishing `PASS`, and writes short `attestation.json` + `attestation.md` with `receipt_sha256`.
 
-1. **Prepare (`aspect review prepare -json`)** — Resolves git merge-base/head diffs, committed spec excerpts (`_aspect/aspect.yaml`), full-run cache reuse, base-merge carry, and Tier 1/Tier 2 selective agent carry. Emits prompt bundles in `.review/<run-id>/prompts/` and `manifest.json`.
-2. **Dispatch (`run_workflow` -> `agent(..., model="flash")`)** — Runs each pending reviewer task in bounded parallel batches using the zero-tool `aspect_gate_reviewer` persona and a closed inline JSON schema.
-3. **Finalize (`aspect review finalize`)** — Merges multi-part outputs, normalizes reports into `aspect-review/v1`, runs `gate.Check`, writes `.review/<run-id>/status.json` and `rendered.md`, and optionally publishes PR comments via `.claude/review/publish.sh`.
-
-## Running the Review Workflow
-
-Invoke Antigravity's `run_workflow` tool pointing to `scripts/review_workflow.py` beside this `SKILL.md`:
+## Usage
 
 ```python
 run_workflow(
     ScriptPath="/path/to/.agents/skills/aspect-review/scripts/review_workflow.py",
-    Description="Run Aspect review gates on Flash",
-    Args={
-        "repo": "/absolute/path/to/repo",
-        "base": "origin/main",
-        "head": "HEAD",
-    },
+    Description="Run Goldfish Aspect review gates on Flash",
+    Args={"repo": "/abs/path/to/repo", "base": "origin/main", "head": "HEAD", "run_validators": True, "require_tests": True},
 )
 ```
 
@@ -31,38 +25,19 @@ run_workflow(
 
 | Key | Default | Description |
 |---|---|---|
-| `repo` | `WORKSPACES[0]` or `cwd` | Repository root containing `.claude/review/gates.yaml` (or using `ASPECT_HOME`). |
-| `base` | `"origin/main"` | Base ref; the diff starts at its merge base with `head`. |
-| `head` | `"HEAD"` | Head ref under review. |
-| `pr` | `""` | Pull request number override (auto-detected when omitted). |
-| `publish` | `false` | Run `.claude/review/publish.sh` to post/update the sticky PR review comment. |
-| `force` | `false` | Ignore cached/carried runs and review all applicable agents afresh. |
-| `agent` | `""` | Run a single planned agent in an isolated `.review/agent-<timestamp>` run (never cached, never published, never set as `current_run.json`). |
-| `engine` | `""` | Optional engine label override passed to `aspect review prepare -engine` (default `"antigravity (flash)"`). |
-| `max_concurrency` | `4` | Maximum concurrent Flash `agent()` calls per batch (`>= 1`). |
-| `aspect_bin` | `""` | Optional explicit path to the `aspect` binary (falls back to `ASPECT_BIN`, trusted `PATH`, `ASPECT_HOME`, and opt-in `allow_repo_exec` for repo-local `.claude/review/lib.sh` or `cmd/aspect`). |
-| `allow_repo_exec` | `false` | Opt-in boolean (or `ASPECT_ALLOW_REPO_EXEC=1`) allowing fallback execution of repo-local `.claude/review/lib.sh` or `go run ./cmd/aspect` inside the target repository when `aspect` is not installed on `PATH` or `ASPECT_HOME`. |
-| `run_dir` | `""` | Optional path to an already-prepared `.review/<run-id>` directory to dispatch and finalize. |
+| `repo` | `WORKSPACES[0]` / `cwd` | Repository root with `.claude/review/gates.yaml`. |
+| `base` / `head` | `"origin/main"` / `"HEAD"` | Diff range (`merge-base(base, head)..head`). |
+| `pr` / `publish` | `""` / `false` | PR override and deferred sticky PR comment publishing. |
+| `force` / `agent` | `false` / `""` | Bypass cache/carry, or run one isolated agent (`.review/agent-<ts>`). |
+| `engine` / `max_concurrency` | `""` / `4` | Engine label override; concurrent Flash batch size (`>= 1`). |
+| `aspect_bin` / `allow_repo_exec` | `""` / `false` | Explicit CLI path; opt-in repo-local CLI and code validators in `"auto"`. |
+| `run_dir` | `""` | Existing `.review/<run-id>` directory to dispatch and finalize. |
+| `run_validators` | `"auto"` | `"auto"` (`gofmt`, `aspect validate/drift`), `true` (+ `go vet`, `go test -race`), or `false`/`"off"`. |
+| `validators` | `[]` | Explicit `{"name", "argv", "expect_empty_stdout", "blocking"}` checks (`shell=False`). |
+| `require_tests` | `false` | Escalates to `BLOCK` (exit `1`) if production files change without test files. |
 
-## Inspecting Results & Gating PR Merges
+## Merge Rules
 
-Every run writes standard `.review/<run-id>/` artifacts compatible with all `aspect review` inspection commands (no API key needed):
-
-```bash
-aspect review status -repo <repo> [run-id]
-aspect review findings -repo <repo> [run-id] [-severity high] [-agent security-reviewer]
-aspect review compare -repo <repo> <run-a> <run-b>
-aspect review runs -repo <repo>
-```
-
-### Merge Decision Rules
-
-- **`PASS` / `WARN` / `OVERRIDDEN` (`EXIT_CODE: 0`)**:
-  All blocking review gates cleared. State clearly:
-  `"✅ PR Merge Cleared: All blocking review gates passed."`
-- **`BLOCK` (`EXIT_CODE: 1`)**:
-  Blocking findings or missing gate reports were detected. State clearly:
-  `"🛑 PR Merge Blocked: Review gates found blocking issues."`
-  List every blocking finding with its `file:line` location and 3-part remediation, fix the root causes with regression tests, and re-run the workflow before merging.
-- **`ERROR` (`EXIT_CODE: 2`)**:
-  No verdict was produced (e.g., reviewer execution failed). Treat as non-passing; inspect `<run-dir>/*.error.txt` or `aspect review status` and re-run.
+- **`PASS` / `WARN` / `OVERRIDDEN` (`EXIT_CODE: 0`)**: Cleared; cite `RUN_ID`, `RECEIPT_SHA256`, and `attestation.md`.
+- **`BLOCK` (`EXIT_CODE: 1`)**: Fix blocking findings (`file:line`), failed validators, or missing tests with deterministic regression tests first, then re-run.
+- **`ERROR` (`EXIT_CODE: 2`)**: Non-passing; inspect `<run-dir>/*.error.txt` and re-run.
