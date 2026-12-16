@@ -189,7 +189,8 @@ func TestRepositoryGatesConfig(t *testing.T) {
 		t.Errorf("test-only change scheduled %v, want %v", got, wantTestOnly)
 	}
 
-	// 2. A *_test.go + go.mod + go.sum change: quality-reviewer and security-reviewer receive ["go.mod", "go.sum"] only,
+	// 2. A *_test.go + go.mod + go.sum change: quality-reviewer receives ["go.mod", "go.sum"] only (dependency
+	// vulnerabilities are govulncheck's in CI, not an agent's),
 	// test-adequacy-reviewer receives ["internal/gate/gate_test.go"], and adversarial-reviewer is not scheduled.
 	onlyTestsAndMod := []Change{
 		{Path: "internal/gate/gate_test.go", Added: 10},
@@ -200,7 +201,10 @@ func TestRepositoryGatesConfig(t *testing.T) {
 	if _, ok := p1.Agent("adversarial-reviewer"); ok {
 		t.Error("expected adversarial-reviewer not to be scheduled when only *_test.go, go.mod, and go.sum change")
 	}
-	for _, name := range []string{"quality-reviewer", "security-reviewer"} {
+	if _, ok := p1.Agent("access-control-reviewer"); ok {
+		t.Error("expected access-control-reviewer not to be scheduled on a dependency-only change")
+	}
+	for _, name := range []string{"quality-reviewer"} {
 		a, ok := p1.Agent(name)
 		if !ok {
 			t.Fatalf("expected %s to be scheduled on go.mod/go.sum change", name)
@@ -223,7 +227,6 @@ func TestRepositoryGatesConfig(t *testing.T) {
 	p2 := BuildPlan(c, "b", "h", prodAndTest, "", NoSpec)
 	for _, name := range []string{
 		"adversarial-reviewer",
-		"security-reviewer",
 		"quality-reviewer",
 		"readability-reviewer",
 		"design-reviewer",
@@ -251,6 +254,24 @@ func TestRepositoryGatesConfig(t *testing.T) {
 	}
 	if _, ok := p2.Agent("architect"); ok {
 		t.Error("expected architect not to be scheduled when only 10 lines of production code and 250 lines of test code change")
+	}
+	if _, ok := p2.Agent("access-control-reviewer"); ok {
+		t.Error("expected access-control-reviewer not to be scheduled on internal/gate, which makes no access decision")
+	}
+
+	// 4. A workspace or agent-settings change is an access boundary: access-control-reviewer gets it.
+	boundary := []Change{
+		{Path: "internal/workspace/write.go", Added: 5},
+		{Path: ".claude/settings.json", Added: 1},
+		{Path: "internal/workspace/write_test.go", Added: 5},
+	}
+	p3 := BuildPlan(c, "b", "h", boundary, "", NoSpec)
+	ac, ok := p3.Agent("access-control-reviewer")
+	if !ok {
+		t.Fatal("expected access-control-reviewer to be scheduled on a workspace and .claude change")
+	}
+	if want := []string{"internal/workspace/write.go", ".claude/settings.json"}; !slices.Equal(ac.Files, want) {
+		t.Errorf("access-control-reviewer files = %v, want %v", ac.Files, want)
 	}
 }
 

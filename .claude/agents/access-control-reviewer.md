@@ -8,7 +8,7 @@ description: >
   state-changing requests without an origin check, empty credentials accepted
   as valid, and append-only or audit invariants. Works from the diff, overview
   and spec in its prompt. Read-only. Use on PRs touching auth, admin, routes,
-  handlers, checkout, models or consent.
+  handlers, checkout, models, consent, CI or agent settings.
 tools: Read, Grep, Glob, Bash
 model: inherit
 ---
@@ -111,6 +111,12 @@ data, or changes who may act:
 - [ ] **Right boundary:** Are file writes, tool calls and subprocesses
       confined to the directories the code is allowed to use (path cleaned
       and checked to stay inside the root, symlinks not followed out of it)?
+- [ ] **Right automation permissions:** Does a change to agent or CI
+      settings (`.claude/settings*.json`, `.claude/**` hooks and commands,
+      `.github/workflows/**` `permissions:` and secrets) let an automated
+      session or workflow merge, push, deploy or approve without a person,
+      or widen a token's scope? Treat an `allow` rule for merging or pushing
+      as `high`.
 - [ ] **Right invariants:** Are append-only, audit and consent records only
       appended, never updated or deleted? Are payment and entitlement states
       changed only after the confirming event?
