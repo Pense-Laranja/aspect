@@ -21,27 +21,12 @@ gates:
   - agent: adversarial-reviewer
     paths: ["**/*.go", "!**/*_test.go", "**/*.swift"]
     mode: gate
-  # The red team runs only where untrusted input crosses a boundary: for
-  # Aspect, the workspace (writes model output to disk and runs tools), the
-  # model client and prompts, the importer (reads arbitrary repositories),
-  # the CLI, dependencies, CI and the agents themselves. Running it on every
-  # .go file made it the noisiest agent with nothing to find (gosite
-  # evaluation, 2026-10-03). In a web application, list the handlers, auth,
-  # queries, uploads and CI instead, for example:
-  #   paths: ["**/handlers/**", "**/auth/**", "**/*_query.go", "**/migrations/**",
-  #           "**/upload*/**", "go.mod", "go.sum", "**/Dockerfile", ".github/**"]
-  - agent: security-red-team
-    paths: ["cmd/**", "internal/workspace/**", "internal/llm/**", "internal/agents/**",
-            "internal/importer/**", "internal/analyze/**", "go.mod", "go.sum",
-            "**/Dockerfile", ".github/**", ".claude/**", "!**/*_test.go"]
-    mode: gate
+  # red-team and security-red-team no longer gate (2026-12-16): Gemini blocks
+  # them (promptFeedback.blockReason OTHER) often enough to stall every run,
+  # even with block retries and thinking off on the last one, and rewording
+  # the prompt did not help (2026-10-09). security-reviewer covers their paths.
   - agent: security-reviewer
-    paths: ["cmd/**", "internal/**", "go.mod", "go.sum", "**/*.go", "**/*.swift", "**/Dockerfile", ".github/**", "!**/*_test.go"]
-    mode: gate
-  - agent: red-team
-    paths: ["cmd/**", "internal/workspace/**", "internal/llm/**", "internal/agents/**",
-            "internal/importer/**", "internal/analyze/**", "go.mod", "go.sum",
-            "**/Dockerfile", ".github/**", ".claude/**", "!**/*_test.go"]
+    paths: ["cmd/**", "internal/**", "go.mod", "go.sum", "**/*.go", "**/*.swift", "**/Dockerfile", ".github/**", ".claude/**", "!**/*_test.go"]
     mode: gate
   - agent: quality-reviewer
     paths: ["**/*.go", "!**/*_test.go", "**/*.swift", "go.mod", "go.sum"]
