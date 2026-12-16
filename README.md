@@ -196,9 +196,7 @@ Aspect provides specialized review personas configured with grounded checklists,
 |---|---|---|
 | **`spec-keeper`** | gate, author | Keeps the Aspect spec in lockstep with the code; blocks drift, writes spec updates. |
 | **`adversarial-reviewer`** | gate | Edge cases, race conditions, nil dereferences, concurrent deadlocks, data corruption. |
-| **`security-reviewer`** | gate | AppSec auditing: OWASP Top 10, injection, auth/authz bypass, path traversal. |
-| **`red-team`** | gate | Attacker mindset: weaponizable chains, state desynchronization, permission boundaries. |
-| **`security-red-team`** | gate | System-level security, secrets, Dockerfile, dependency boundaries, CI integrity. |
+| **`access-control-reviewer`** | gate | Access decisions: right permission and resource names, role grants and impersonation, owner/tenant scoping, route and middleware wiring, origin checks, empty credentials, file-system boundaries, audit invariants. |
 | **`database-reviewer`** | gate | Schema migrations, dangerous locks (`CONCURRENTLY`), multi-step writes outside `tx`, N+1 queries. |
 | **`test-adequacy-reviewer`** | gate | Missing regression tests for bug fixes, unexercised error branches, hollow/assertion-less mocks. |
 | **`quality-reviewer`** | gate | Idiomatic code patterns, error wrapping (`%w`), resource cleanup (`defer`), goroutine leaks. |

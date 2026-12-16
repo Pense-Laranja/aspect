@@ -21,12 +21,19 @@ gates:
   - agent: adversarial-reviewer
     paths: ["**/*.go", "!**/*_test.go", "**/*.swift"]
     mode: gate
-  # red-team and security-red-team no longer gate (2026-12-16): Gemini blocks
-  # them (promptFeedback.blockReason OTHER) often enough to stall every run,
-  # even with block retries and thinking off on the last one, and rewording
-  # the prompt did not help (2026-10-09). security-reviewer covers their paths.
-  - agent: security-reviewer
-    paths: ["cmd/**", "internal/**", "go.mod", "go.sum", "**/*.go", "**/*.swift", "**/Dockerfile", ".github/**", ".claude/**", "!**/*_test.go"]
+  # Security is split by what finds it (2026-12-16). Pattern problems
+  # (injection, weak crypto, secrets, vulnerable dependencies) belong to CI
+  # scanners. Logic problems belong to access-control-reviewer, which asks
+  # whether the change checks the right permission, role, owner, origin or
+  # boundary. The earlier agents (security-reviewer, red-team,
+  # security-red-team) returned no findings on 97-99% of gosite runs and were
+  # cut off by Gemini's safety filter on about 1 run in 10; their prompts
+  # needed file reads that a single-prompt review cannot do. Their files stay
+  # in .claude/agents for repositories that still name them.
+  - agent: access-control-reviewer
+    paths: ["cmd/**", "internal/workspace/**", "internal/llm/**", "internal/agents/**",
+            "internal/importer/**", "internal/analyze/**", "internal/review/**",
+            ".github/**", ".claude/**", "!**/*_test.go"]
     mode: gate
   - agent: quality-reviewer
     paths: ["**/*.go", "!**/*_test.go", "**/*.swift", "go.mod", "go.sum"]

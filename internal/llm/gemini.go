@@ -35,6 +35,12 @@ var geminiRetryStatuses = map[int]bool{429: true, 500: true, 502: true, 503: tru
 // google.rpc.RetryInfo in a 429 body: "retryDelay": "22s"
 var retryDelayRE = regexp.MustCompile(`"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"`)
 
+// geminiSafetyStops are the finishReasons with which Gemini withholds or cuts
+// off an answer on its own safety grounds.
+var geminiSafetyStops = map[string]bool{
+	"SAFETY": true, "PROHIBITED_CONTENT": true, "BLOCKLIST": true, "SPII": true,
+}
+
 // Gemini is a Client for the Gemini generateContent API over plain HTTP.
 //
 // A request is retried on HTTP 429 and transient 5xx, waiting what the server
@@ -266,6 +272,25 @@ func (g *Gemini) Complete(ctx context.Context, req Request) (Response, error) {
 				err = fmt.Errorf("%w: %w", ErrRefused, err)
 			}
 			return Response{}, err
+		}
+		// A safety stop cuts the answer off mid-way (finishReason SAFETY), with
+		// no parts or a truncated report. Like a prompt block it is random per
+		// attempt and comes from the model's thinking (gosite, 2026-11-15 to
+		// 2026-12-16: 51 of 105 security-agent failures), so it shares the
+		// block retries and the thinking-off fallback.
+		if reason := resp.Candidates[0].FinishReason; geminiSafetyStops[reason] {
+			if blocked < g.blockRetries {
+				blocked++
+				if blocked == g.blockRetries && g.blockNoThinking {
+					body.GenerationConfig.ThinkingConfig = &geminiThinking{ThinkingBudget: 0}
+				}
+				continue
+			}
+			tried := ""
+			if blocked > 0 {
+				tried = fmt.Sprintf(" (after %d retries)", blocked)
+			}
+			return Response{}, fmt.Errorf("%w: Gemini stopped the answer%s (finishReason %q)", ErrRefused, tried, reason)
 		}
 		var text strings.Builder
 		for _, p := range resp.Candidates[0].Content.Parts {

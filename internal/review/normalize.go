@@ -103,7 +103,8 @@ var vagueCategories = map[string]bool{
 // category (security-reviewer, i18n-reviewer, ...) need no entry.
 var agentCategories = []struct{ key, category string }{
 	{"test-adequacy", "test-gap"}, {"api-contract", "contract"}, {"database", "data"},
-	{"spec-keeper", "spec-drift"}, {"red-team", "security"}, {"architect", "design"},
+	{"spec-keeper", "spec-drift"}, {"red-team", "security"}, {"access-control", "security"},
+	{"architect", "design"},
 	{"docs-writer", "docs"}, {"quality", "correctness"}, {"adversarial", "correctness"},
 }
 
