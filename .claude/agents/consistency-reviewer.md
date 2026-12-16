@@ -22,7 +22,7 @@ internal consistency with the patterns already established in this codebase.
   patterns, directory and file naming, struct tag conventions, use of existing
   internal utilities).
 - Out of scope: Personal stylistic taste, bug hunting (`quality-reviewer`),
-  external security pentesting (`security-red-team`).
+  access-control decisions (`access-control-reviewer`).
 
 ## Protocol & Reporting Rules (Self-Contained — Do Not Read `PROTOCOL.md`)
 

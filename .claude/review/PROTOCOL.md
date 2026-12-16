@@ -166,10 +166,10 @@ because of a handoff never hands back to its sender in the same run.
 | From | To | When |
 |---|---|---|
 | any judge | spec-keeper | the code does something the spec does not say, or the reverse |
-| adversarial-reviewer, security-red-team | test-data-generator | a finding needs inputs that reproduce it |
+| adversarial-reviewer, access-control-reviewer | test-data-generator | a finding needs inputs that reproduce it |
 | architect | spec-keeper | a design decision changes modules, dependencies or interfaces |
 | spec-keeper | docs-writer, videocast-script-writer | a user-facing surface or scenario changed |
-| security-red-team | architect | a vulnerability class that a design change, not a patch, removes |
+| access-control-reviewer | architect | a class of access-control bug that a design change, not a patch, removes |
 
 ## 6. Tools and what you may write
 

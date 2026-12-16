@@ -201,6 +201,40 @@ func TestGeminiBlockedPromptIsSentAgain(t *testing.T) {
 	}
 }
 
+const safetyStopBody = `{"candidates":[{"content":{"role":"model"},"finishReason":"SAFETY"}],"usageMetadata":{"promptTokenCount":83297}}`
+
+// A safety stop (finishReason SAFETY, no parts) is retried like a prompt
+// block, the last retry with thinking off.
+func TestGeminiSafetyStopIsRetriedLikeABlock(t *testing.T) {
+	stop := reply{status: 200, body: safetyStopBody}
+	f := &fakeGemini{replies: []reply{stop, stop, {status: 200, body: okBody}}}
+	g, sleeps := newTestGemini(t, f, WithGeminiBlockRetries(2, true))
+	if _, err := g.Complete(context.Background(), Request{Prompt: "u"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.requests) != 3 || len(*sleeps) != 0 {
+		t.Fatalf("requests = %d, sleeps = %v", len(f.requests), *sleeps)
+	}
+	for i, r := range f.requests {
+		off := r.GenerationConfig.ThinkingConfig != nil && r.GenerationConfig.ThinkingConfig.ThinkingBudget == 0
+		if off != (i == 2) {
+			t.Errorf("request %d: thinking off = %v", i, off)
+		}
+	}
+}
+
+func TestGeminiSafetyStopGivesUp(t *testing.T) {
+	f := &fakeGemini{replies: []reply{{status: 200, body: safetyStopBody}}}
+	g, _ := newTestGemini(t, f, WithGeminiBlockRetries(1, true))
+	_, err := g.Complete(context.Background(), Request{Prompt: "u"})
+	if err == nil || len(f.requests) != 2 {
+		t.Fatalf("err = %v after %d requests", err, len(f.requests))
+	}
+	if !errors.Is(err, ErrRefused) || !strings.Contains(err.Error(), "SAFETY") || !strings.Contains(err.Error(), "after 1 retries") {
+		t.Errorf("err = %v", err)
+	}
+}
+
 func TestGeminiBlockedPromptGivesUp(t *testing.T) {
 	f := &fakeGemini{replies: []reply{{status: 200, body: blockedBody}}}
 	g, _ := newTestGemini(t, f, WithGeminiBlockRetries(2, true))

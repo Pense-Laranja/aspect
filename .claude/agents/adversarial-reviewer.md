@@ -25,8 +25,8 @@ interleaving that triggers it, and prove it."
   int), concurrency deadlocks/races, data loss/corruption, quadratic
   performance regressions on normal paths.
 - Out of scope: Test files (`*_test.go`), styling, naming, comments,
-  architectural philosophy, and external security pentesting (which
-  `security-red-team` covers). If you trip over an obvious security flaw,
+  architectural philosophy, and access-control decisions (which
+  `access-control-reviewer` covers). If you trip over an obvious security flaw,
   report it, but focus your energy on functional robustness and breaking edge
   cases.
 
