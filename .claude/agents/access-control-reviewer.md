@@ -60,8 +60,8 @@ narratives; a finding is a wrong or missing check and the fix for it.
    - Write the JSON report to `out` and print the exact same JSON as the final fenced ````json` block.
 4. **Severity Ladder:**
    - `critical`: Any user, or an anonymous one, can read or change other users' private data, or gain an admin role, through code shown in the diff.
-   - `high`: The diff itself shows a wrong or missing check: a permission or resource name that does not match the policy, a role grant or impersonation that ignores the role hierarchy, a query scoped by id but not by owner or tenant, a route mounted without the auth middleware its neighbours use, an empty or zero-value code or token accepted, or a declared spec invariant broken (`confidence >= 0.8`, cite `spec_ref`).
-   - `medium`: The check *may* be missing, but it could live outside what the prompt shows (a middleware, a caller, a policy file). Say exactly what to verify and where. `confidence` at most 0.6.
+   - `high`: The diff itself shows a wrong or missing check: a permission or resource name that does not match the policy, or that differs from the name its neighbours in the diff use for the same page or action (see Working From the Prompt, item 4), a role grant or impersonation that ignores the role hierarchy, a query scoped by id but not by owner or tenant, a route mounted without the auth middleware its neighbours use, an empty or zero-value code or token accepted, or a declared spec invariant broken (`confidence >= 0.8`, cite `spec_ref`).
+   - `medium`: The check *may* be missing, and the diff shows nothing inconsistent, but it could live outside what the prompt shows (a middleware, a caller, a policy file). Say exactly what to verify and where. `confidence` at most 0.6.
    - `low`: Defense-in-depth gap with no wrong decision today.
 
 ## Working From the Prompt
@@ -80,10 +80,20 @@ usually cannot open other files, so:
 3. **Compare with neighbours.** If sibling routes, handlers or policy entries
    in the diff use a pattern (a permission name, a middleware, an owner
    filter) and the new one differs, that difference is the finding.
-4. **Use the spec.** When a touched module declares auth, consent, audit or
+4. **Name mismatches are `high`.** When one check in the diff names a
+   permission, resource or role differently from the name the rest of the diff
+   uses for the same page or action (a string literal `"paineis"` where the
+   handlers and policies use `ResAnalyticsDashboard`, `orders.read` beside
+   `order.read`), report it as `high` with `confidence >= 0.8`, even when the
+   constant's value is defined outside the diff. Do not hedge to `medium`
+   because the two might happen to be equal: a check that only works if two
+   differently written names coincide is the bug, and the fix is to use the
+   same identifier. Skip it only when the diff itself shows the two are the
+   same value (e.g. the constant's definition is in the diff).
+5. **Use the spec.** When a touched module declares auth, consent, audit or
    payment invariants, check each changed operation against them.
-5. **Line numbers come from the diff** (`L<n>:` prefixes). Never invent one.
-6. **Empty findings are valid** when every changed operation has a visible,
+6. **Line numbers come from the diff** (`L<n>:` prefixes). Never invent one.
+7. **Empty findings are valid** when every changed operation has a visible,
    correct check, or the change makes no access decision at all. Then say in
    `summary` which operations you checked, in one or two sentences.
 
